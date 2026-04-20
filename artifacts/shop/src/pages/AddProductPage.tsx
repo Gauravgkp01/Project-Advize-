@@ -7,12 +7,7 @@ import { ArrowLeft, ImagePlus, Loader2, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
+  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,9 +36,11 @@ export function AddProductPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingImages, setUploadingImages] = useState(false);
+
+  /* multiple images */
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [previewImages, setPreviewImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -58,30 +55,17 @@ export function AddProductPage() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: "",
-      price: undefined,
-      units: 1,
-      description: "",
-      category: "",
-    },
+    defaultValues: { name: "", price: undefined, units: 1, description: "", category: "" },
   });
 
-  const toggleSize = (size: string) => {
-    setSelectedSizes(prev =>
-      prev.includes(size) ? prev.filter(s => s !== size) : [...prev, size]
-    );
-  };
+  const toggleSize = (size: string) =>
+    setSelectedSizes(prev => prev.includes(size) ? prev.filter(s => s !== size) : [...prev, size]);
 
   const addCustomSize = () => {
     const val = customSizeInput.trim();
-    if (val && !selectedSizes.includes(val)) {
-      setSelectedSizes(prev => [...prev, val]);
-    }
-    setCustomSizeInput("");
-    setShowCustomSizeInput(false);
+    if (val && !selectedSizes.includes(val)) setSelectedSizes(prev => [...prev, val]);
+    setCustomSizeInput(""); setShowCustomSizeInput(false);
   };
-
   const handleCustomSizeKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") { e.preventDefault(); addCustomSize(); }
     if (e.key === "Escape") { setShowCustomSizeInput(false); setCustomSizeInput(""); }
@@ -92,58 +76,42 @@ export function AddProductPage() {
     if (val && !colors.includes(val)) setColors(prev => [...prev, val]);
     setColorInput("");
   };
-
   const handleColorKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") { e.preventDefault(); addColor(); }
   };
 
-  const addCustomVariant = () => {
-    setCustomVariants(prev => [
-      ...prev,
-      { id: crypto.randomUUID(), label: "", values: [], inputValue: "" }
-    ]);
-  };
-
-  const updateVariantLabel = (id: string, label: string) => {
+  const addCustomVariant = () =>
+    setCustomVariants(prev => [...prev, { id: crypto.randomUUID(), label: "", values: [], inputValue: "" }]);
+  const updateVariantLabel = (id: string, label: string) =>
     setCustomVariants(prev => prev.map(v => v.id === id ? { ...v, label } : v));
-  };
-
-  const addVariantValue = (id: string) => {
+  const addVariantValue = (id: string) =>
     setCustomVariants(prev => prev.map(v => {
       if (v.id !== id) return v;
       const val = v.inputValue.trim();
-      if (val && !v.values.includes(val)) {
-        return { ...v, values: [...v.values, val], inputValue: "" };
-      }
-      return { ...v, inputValue: "" };
+      return val && !v.values.includes(val)
+        ? { ...v, values: [...v.values, val], inputValue: "" }
+        : { ...v, inputValue: "" };
     }));
-  };
-
-  const updateVariantInput = (id: string, inputValue: string) => {
+  const updateVariantInput = (id: string, inputValue: string) =>
     setCustomVariants(prev => prev.map(v => v.id === id ? { ...v, inputValue } : v));
-  };
-
-  const removeVariantValue = (id: string, val: string) => {
-    setCustomVariants(prev => prev.map(v =>
-      v.id === id ? { ...v, values: v.values.filter(x => x !== val) } : v
-    ));
-  };
-
-  const removeVariant = (id: string) => {
+  const removeVariantValue = (id: string, val: string) =>
+    setCustomVariants(prev => prev.map(v => v.id === id ? { ...v, values: v.values.filter(x => x !== val) } : v));
+  const removeVariant = (id: string) =>
     setCustomVariants(prev => prev.filter(v => v.id !== id));
-  };
-
   const handleVariantValueKey = (e: KeyboardEvent<HTMLInputElement>, id: string) => {
     if (e.key === "Enter") { e.preventDefault(); addVariantValue(id); }
   };
 
-  const handleImageClick = () => fileInputRef.current?.click();
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setPreviewImage(URL.createObjectURL(file));
-    }
+  const handleAddImages = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    setSelectedFiles(prev => [...prev, ...files]);
+    setPreviewImages(prev => [...prev, ...files.map(f => URL.createObjectURL(f))]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+  const removeImage = (idx: number) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== idx));
+    setPreviewImages(prev => prev.filter((_, i) => i !== idx));
   };
 
   const buildVariants = () => {
@@ -151,9 +119,8 @@ export function AddProductPage() {
     if (selectedSizes.length > 0) variants.push({ label: "Size", values: selectedSizes });
     if (colors.length > 0) variants.push({ label: "Colour", values: colors });
     for (const cv of customVariants) {
-      if (cv.label.trim() && cv.values.length > 0) {
+      if (cv.label.trim() && cv.values.length > 0)
         variants.push({ label: cv.label.trim(), values: cv.values });
-      }
     }
     return variants;
   };
@@ -161,25 +128,28 @@ export function AddProductPage() {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     const storeId = localStorage.getItem("shop_store_id");
     if (!storeId) {
-      toast({ variant: "destructive", title: "Store not set up yet", description: "Please wait a moment and try again." });
+      toast({ variant: "destructive", title: "Store not set up yet", description: "Please wait and try again." });
       return;
     }
-
     setIsSubmitting(true);
     try {
-      // Upload image to Supabase Storage if a file was selected
-      let imageUrl = `https://picsum.photos/seed/${encodeURIComponent(values.name)}/400/400`;
-      if (selectedFile) {
-        setUploadingImage(true);
+      let imageUrls: string[] = [];
+      if (selectedFiles.length > 0) {
+        setUploadingImages(true);
         try {
-          imageUrl = await uploadImage(selectedFile);
-        } catch (uploadErr: any) {
-          toast({ variant: "destructive", title: "Image upload failed", description: uploadErr.message });
+          imageUrls = await Promise.all(selectedFiles.map(f => uploadImage(f)));
+        } catch (err: any) {
+          toast({ variant: "destructive", title: "Image upload failed", description: err.message });
           setIsSubmitting(false);
-          setUploadingImage(false);
+          setUploadingImages(false);
           return;
         }
-        setUploadingImage(false);
+        setUploadingImages(false);
+      }
+
+      /* Fallback placeholder if no images uploaded */
+      if (imageUrls.length === 0) {
+        imageUrls = [`https://picsum.photos/seed/${encodeURIComponent(values.name)}/400/400`];
       }
 
       await createProduct({
@@ -190,12 +160,10 @@ export function AddProductPage() {
         category: values.category ?? "",
         units: values.units,
         variants: buildVariants(),
-        image_url: imageUrl,
+        image_url: imageUrls[0],
+        image_urls: imageUrls,
       });
-      toast({
-        title: "Product saved!",
-        description: `${values.name} has been added to your store.`,
-      });
+      toast({ title: "Product saved!", description: `${values.name} has been added to your store.` });
       setLocation("/dashboard");
     } catch (e: any) {
       toast({ variant: "destructive", title: "Failed to save product", description: e.message });
@@ -207,14 +175,9 @@ export function AddProductPage() {
   return (
     <div className="min-h-[100dvh] flex flex-col bg-muted/10">
       <Navbar />
-
       <main className="flex-1 container max-w-2xl mx-auto px-4 sm:px-6 py-8">
-        <Button
-          variant="ghost"
-          className="mb-6 pl-0 hover:bg-transparent text-muted-foreground hover:text-foreground"
-          onClick={() => setLocation("/dashboard")}
-          data-testid="btn-back"
-        >
+        <Button variant="ghost" className="mb-6 pl-0 hover:bg-transparent text-muted-foreground hover:text-foreground"
+          onClick={() => setLocation("/dashboard")} data-testid="btn-back">
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
         </Button>
 
@@ -224,113 +187,106 @@ export function AddProductPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
 
-              {/* Image Upload */}
+              {/* Multi-image upload */}
               <div className="space-y-2">
-                <label className="text-base font-semibold">Product Image</label>
-                <div
-                  className="border-2 border-dashed border-muted-foreground/20 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-muted/50 transition-colors h-48 relative overflow-hidden"
-                  onClick={handleImageClick}
-                  data-testid="upload-image-area"
-                >
-                  {previewImage ? (
-                    <img src={previewImage} alt="Preview" className="absolute inset-0 w-full h-full object-cover" />
-                  ) : (
-                    <>
-                      <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-3 text-primary">
-                        <ImagePlus className="h-6 w-6" />
-                      </div>
-                      <p className="font-medium">Tap to upload image</p>
-                      <p className="text-sm text-muted-foreground mt-1">JPEG, PNG up to 5MB</p>
-                    </>
-                  )}
-                  <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleImageChange} />
+                <label className="text-base font-semibold">Product Photos</label>
+                <div className="flex flex-wrap gap-2">
+                  {previewImages.map((src, idx) => (
+                    <div key={idx} className="relative w-24 h-24 rounded-xl overflow-hidden border bg-muted/30 shrink-0">
+                      <img src={src} alt="" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-500 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                      {idx === 0 && (
+                        <span className="absolute bottom-1 left-1 text-[8px] bg-primary text-white px-1.5 py-0.5 rounded-full font-semibold">Cover</span>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-24 h-24 rounded-xl border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors shrink-0"
+                    data-testid="upload-image-area"
+                  >
+                    <ImagePlus className="h-6 w-6" />
+                    <span className="text-[10px] font-medium">{previewImages.length === 0 ? "Add Photos" : "Add More"}</span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={handleAddImages}
+                  />
                 </div>
+                <p className="text-[11px] text-muted-foreground">First photo is the cover. You can add multiple photos.</p>
               </div>
 
               {/* Product Name */}
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-semibold">Product Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Handwoven Cotton Scarf" className="h-12 rounded-xl" {...field} data-testid="input-product-name" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="name" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold">Product Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Handwoven Cotton Scarf" className="h-12 rounded-xl" {...field} data-testid="input-product-name" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
               {/* Category */}
-              <FormField
-                control={form.control}
-                name="category"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-semibold">Category <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Clothes, Food, Crafts..." className="h-12 rounded-xl" {...field} data-testid="input-product-category" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="category" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold">Category <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Clothes, Food, Crafts..." className="h-12 rounded-xl" {...field} data-testid="input-product-category" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
               {/* Price */}
-              <FormField
-                control={form.control}
-                name="price"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-semibold">Price (₹)</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <span className="absolute left-4 top-3 text-muted-foreground">₹</span>
-                        <Input type="number" placeholder="0" className="pl-8 h-12 rounded-xl" {...field} data-testid="input-product-price" />
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="price" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold">Price (₹)</FormLabel>
+                  <FormControl>
+                    <div className="relative">
+                      <span className="absolute left-4 top-3 text-muted-foreground">₹</span>
+                      <Input type="number" placeholder="0" className="pl-8 h-12 rounded-xl" {...field} data-testid="input-product-price" />
+                    </div>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
               {/* Units */}
-              <FormField
-                control={form.control}
-                name="units"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-semibold">Units Available</FormLabel>
-                    <FormControl>
-                      <Input type="number" min={0} placeholder="e.g. 50" className="h-12 rounded-xl" {...field} data-testid="input-product-units" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="units" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold">Units Available</FormLabel>
+                  <FormControl>
+                    <Input type="number" min={0} placeholder="e.g. 50" className="h-12 rounded-xl" {...field} data-testid="input-product-units" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
               {/* Description */}
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-semibold">Description</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Tell your customers about this product..."
-                        className="min-h-[120px] rounded-xl resize-none"
-                        {...field}
-                        data-testid="textarea-product-desc"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="description" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold">Description</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Tell your customers about this product..."
+                      className="min-h-[120px] rounded-xl resize-none" {...field} data-testid="textarea-product-desc" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
-              {/* ── VARIANTS SECTION ── */}
+              {/* Variants */}
               <div className="border rounded-2xl p-5 space-y-5 bg-muted/20" data-testid="variants-section">
                 <div>
                   <p className="text-base font-semibold">Variants <span className="text-sm font-normal text-muted-foreground">(optional)</span></p>
@@ -342,57 +298,28 @@ export function AddProductPage() {
                   <p className="text-sm font-semibold text-foreground">Size</p>
                   <div className="flex flex-wrap gap-2" data-testid="size-chips">
                     {PRESET_SIZES.map(size => (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => toggleSize(size)}
-                        data-testid={`chip-size-${size}`}
-                        className={`h-9 px-4 rounded-full border text-sm font-medium transition-all ${
-                          selectedSizes.includes(size)
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "bg-background text-foreground border-border hover:border-primary/50"
-                        }`}
-                      >
+                      <button key={size} type="button" onClick={() => toggleSize(size)} data-testid={`chip-size-${size}`}
+                        className={`h-9 px-4 rounded-full border text-sm font-medium transition-all ${selectedSizes.includes(size) ? "bg-primary text-primary-foreground border-primary" : "bg-background text-foreground border-border hover:border-primary/50"}`}>
                         {size}
                       </button>
                     ))}
-
                     {selectedSizes.filter(s => !PRESET_SIZES.includes(s)).map(size => (
-                      <span
-                        key={size}
-                        className="h-9 px-3 pr-2 rounded-full border bg-primary text-primary-foreground border-primary text-sm font-medium flex items-center gap-1"
-                      >
+                      <span key={size} className="h-9 px-3 pr-2 rounded-full border bg-primary text-primary-foreground border-primary text-sm font-medium flex items-center gap-1">
                         {size}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSizes(prev => prev.filter(s => s !== size))}
-                          className="hover:opacity-70"
-                          data-testid={`remove-size-${size}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
+                        <button type="button" onClick={() => setSelectedSizes(prev => prev.filter(s => s !== size))} className="hover:opacity-70" data-testid={`remove-size-${size}`}><X className="h-3 w-3" /></button>
                       </span>
                     ))}
-
                     {showCustomSizeInput ? (
-                      <input
-                        ref={customSizeRef}
-                        autoFocus
-                        value={customSizeInput}
+                      <input ref={customSizeRef} autoFocus value={customSizeInput}
                         onChange={e => setCustomSizeInput(e.target.value)}
-                        onKeyDown={handleCustomSizeKey}
-                        onBlur={addCustomSize}
+                        onKeyDown={handleCustomSizeKey} onBlur={addCustomSize}
                         placeholder="e.g. XXL"
                         className="h-9 w-20 px-3 rounded-full border border-primary text-sm outline-none bg-background"
-                        data-testid="input-custom-size"
-                      />
+                        data-testid="input-custom-size" />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowCustomSizeInput(true)}
+                      <button type="button" onClick={() => setShowCustomSizeInput(true)}
                         className="h-9 w-9 rounded-full border border-dashed border-muted-foreground/40 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors"
-                        data-testid="btn-add-custom-size"
-                      >
+                        data-testid="btn-add-custom-size">
                         <Plus className="h-4 w-4" />
                       </button>
                     )}
@@ -404,100 +331,54 @@ export function AddProductPage() {
                   <p className="text-sm font-semibold text-foreground">Colour</p>
                   <div className="flex flex-wrap gap-2 items-center" data-testid="colour-chips">
                     {colors.map(color => (
-                      <span
-                        key={color}
-                        className="h-9 px-3 pr-2 rounded-full border bg-secondary text-secondary-foreground text-sm font-medium flex items-center gap-1.5"
-                      >
-                        <span
-                          className="w-3 h-3 rounded-full border border-border shrink-0"
-                          style={{ backgroundColor: color.toLowerCase() }}
-                        />
+                      <span key={color} className="h-9 px-3 pr-2 rounded-full border bg-secondary text-secondary-foreground text-sm font-medium flex items-center gap-1.5">
+                        <span className="w-3 h-3 rounded-full border border-border shrink-0" style={{ backgroundColor: color.toLowerCase() }} />
                         {color}
-                        <button
-                          type="button"
-                          onClick={() => setColors(prev => prev.filter(c => c !== color))}
-                          className="hover:opacity-70 ml-0.5"
-                          data-testid={`remove-colour-${color}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
+                        <button type="button" onClick={() => setColors(prev => prev.filter(c => c !== color))} className="hover:opacity-70 ml-0.5" data-testid={`remove-colour-${color}`}><X className="h-3 w-3" /></button>
                       </span>
                     ))}
-
                     <div className="flex items-center gap-1">
-                      <input
-                        value={colorInput}
-                        onChange={e => setColorInput(e.target.value)}
-                        onKeyDown={handleColorKey}
+                      <input value={colorInput} onChange={e => setColorInput(e.target.value)} onKeyDown={handleColorKey}
                         placeholder="e.g. Red"
                         className="h-9 w-28 px-3 rounded-full border border-border text-sm outline-none bg-background focus:border-primary transition-colors"
-                        data-testid="input-colour"
-                      />
-                      <button
-                        type="button"
-                        onClick={addColor}
-                        disabled={!colorInput.trim()}
+                        data-testid="input-colour" />
+                      <button type="button" onClick={addColor} disabled={!colorInput.trim()}
                         className="h-9 w-9 rounded-full border border-dashed border-muted-foreground/40 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-40"
-                        data-testid="btn-add-colour"
-                      >
+                        data-testid="btn-add-colour">
                         <Plus className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Other custom variants */}
+                {/* Custom variants */}
                 {customVariants.map(variant => (
                   <div key={variant.id} className="space-y-2 pt-3 border-t border-border/50">
                     <div className="flex items-center gap-2">
-                      <input
-                        value={variant.label}
-                        onChange={e => updateVariantLabel(variant.id, e.target.value)}
+                      <input value={variant.label} onChange={e => updateVariantLabel(variant.id, e.target.value)}
                         placeholder="Variant name (e.g. Material)"
                         className="flex-1 h-9 px-3 rounded-xl border border-border text-sm font-semibold outline-none bg-background focus:border-primary transition-colors"
-                        data-testid={`input-variant-label-${variant.id}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeVariant(variant.id)}
+                        data-testid={`input-variant-label-${variant.id}`} />
+                      <button type="button" onClick={() => removeVariant(variant.id)}
                         className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                        data-testid={`btn-remove-variant-${variant.id}`}
-                      >
+                        data-testid={`btn-remove-variant-${variant.id}`}>
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-
                     <div className="flex flex-wrap gap-2 items-center">
                       {variant.values.map(val => (
-                        <span
-                          key={val}
-                          className="h-8 px-3 pr-2 rounded-full border bg-secondary text-secondary-foreground text-sm flex items-center gap-1"
-                        >
+                        <span key={val} className="h-8 px-3 pr-2 rounded-full border bg-secondary text-secondary-foreground text-sm flex items-center gap-1">
                           {val}
-                          <button
-                            type="button"
-                            onClick={() => removeVariantValue(variant.id, val)}
-                            className="hover:opacity-70"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
+                          <button type="button" onClick={() => removeVariantValue(variant.id, val)} className="hover:opacity-70"><X className="h-3 w-3" /></button>
                         </span>
                       ))}
                       <div className="flex items-center gap-1">
-                        <input
-                          value={variant.inputValue}
-                          onChange={e => updateVariantInput(variant.id, e.target.value)}
-                          onKeyDown={e => handleVariantValueKey(e, variant.id)}
-                          placeholder="Add option"
+                        <input value={variant.inputValue} onChange={e => updateVariantInput(variant.id, e.target.value)}
+                          onKeyDown={e => handleVariantValueKey(e, variant.id)} placeholder="Add option"
                           className="h-8 w-28 px-3 rounded-full border border-border text-sm outline-none bg-background focus:border-primary transition-colors"
-                          data-testid={`input-variant-value-${variant.id}`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => addVariantValue(variant.id)}
-                          disabled={!variant.inputValue.trim()}
-                          className="h-8 w-8 rounded-full border border-dashed border-muted-foreground/40 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-40"
-                        >
+                          data-testid={`input-variant-value-${variant.id}`} />
+                        <button type="button" onClick={() => addVariantValue(variant.id)} disabled={!variant.inputValue.trim()}
+                          className="h-8 w-8 rounded-full border border-dashed border-muted-foreground/40 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-40">
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -505,32 +386,21 @@ export function AddProductPage() {
                   </div>
                 ))}
 
-                <button
-                  type="button"
-                  onClick={addCustomVariant}
+                <button type="button" onClick={addCustomVariant}
                   className="flex items-center gap-2 text-sm text-primary font-medium hover:underline mt-1"
-                  data-testid="btn-add-variant"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add another variant
+                  data-testid="btn-add-variant">
+                  <Plus className="h-4 w-4" />Add another variant
                 </button>
               </div>
 
               {/* Submit */}
               <div className="pt-4 border-t">
-                <Button
-                  type="submit"
-                  className="w-full h-14 rounded-xl text-lg shadow-md"
-                  disabled={isSubmitting}
-                  data-testid="btn-save-product"
-                >
-                  {uploadingImage ? (
-                    <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Uploading image...</>
+                <Button type="submit" className="w-full h-14 rounded-xl text-lg shadow-md" disabled={isSubmitting} data-testid="btn-save-product">
+                  {uploadingImages ? (
+                    <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Uploading photos...</>
                   ) : isSubmitting ? (
                     <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Saving...</>
-                  ) : (
-                    "Save Product"
-                  )}
+                  ) : "Save Product"}
                 </Button>
               </div>
             </form>
